@@ -43,8 +43,8 @@ async def create_storage_listing(
     temperature_range: str | None = Form(None),
     years_in_operation: int | None = Form(None),
     additional_services: str | None = Form(None),
-    latitude: float | None = Form(None),
-    longitude: float | None = Form(None),
+    latitude: float | None = Form(None, ge=-90, le=90),
+    longitude: float | None = Form(None, ge=-180, le=180),
     storage_photo: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
@@ -77,8 +77,8 @@ async def update_storage_listing(
     temperature_range: str | None = Form(None),
     years_in_operation: int | None = Form(None),
     additional_services: str | None = Form(None),
-    latitude: float | None = Form(None),
-    longitude: float | None = Form(None),
+    latitude: float | None = Form(None, ge=-90, le=90),
+    longitude: float | None = Form(None, ge=-180, le=180),
     storage_photo: UploadFile | None = File(None),
     db: Session = Depends(get_db),
 ):

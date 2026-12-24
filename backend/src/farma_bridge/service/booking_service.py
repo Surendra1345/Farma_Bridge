@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from model.booking import Booking
+from model.user import User
 from repositories.booking_repo import BookingRepository
 from repositories.machine_listing_repo import MachineListingRepository
 from repositories.storage_listing_repo import StorageListingRepository
@@ -86,7 +87,9 @@ class BookingService:
         return booking
 
     def set_payment(self, booking_id: int, user_id: int, payload: PaymentAction) -> Booking:
-        booking = self.get(booking_id)
+        booking = self.repo.get_by_id_for_update(booking_id)
+        if not booking:
+            raise HTTPException(404, "Booking not found")
         apply_payment_action(booking, booking.requester_id, booking.provider_id, user_id, booking.status, payload)
         booking = self.repo.save(booking)
         other = booking.provider_id if user_id == booking.requester_id else booking.requester_id
@@ -100,6 +103,10 @@ class BookingService:
         booking = self.get(booking_id)
         if user_id not in (booking.requester_id, booking.provider_id):
             raise HTTPException(403, "Only the requester or provider can update this booking")
+        # Lock the listing first (same order as create), then re-read the booking, so two confirmations
+        # for overlapping dates are handled one after the other.
+        self._lock_listing(booking.booking_type, booking.reference_id)
+        booking = self.repo.get_by_id_for_update(booking_id)
 
         if status == "Confirmed" and user_id != booking.provider_id:
             raise HTTPException(403, "Only the provider can confirm a booking")
@@ -111,6 +118,11 @@ class BookingService:
 
         if status == "Completed" and booking.start_date > datetime.utcnow():
             raise HTTPException(400, "A booking can only be completed once it has started")
+
+        if status == "Cancelled" and booking.payment_status != "Unpaid":
+            raise HTTPException(400, "A payment is recorded on this booking. Undo the payment record first, then cancel")
+        if status == "Confirmed" and booking.end_date <= datetime.utcnow():
+            raise HTTPException(400, "These dates have already passed. Decline this request instead")
 
         if status == "Confirmed":
             # Re-check at confirmation: another request may have been confirmed meanwhile.
@@ -124,6 +136,10 @@ class BookingService:
         other = booking.requester_id if user_id == booking.provider_id else booking.provider_id
         notify_user(self.db, other, f"Booking {status.lower()}", f"Booking #{booking.booking_id} is now {status}.")
         return booking
+
+    def _lock_listing(self, booking_type: str, reference_id: int):
+        repo = self.machine_repo if booking_type == "machine" else self.storage_repo
+        return repo.get_by_id_for_update(reference_id)
 
     def _ensure_free(self, booking_type: str, reference_id: int, start, end, exclude_id: int | None = None) -> None:
         """Reject a booking whose dates overlap an already Confirmed booking of the same listing."""
@@ -164,8 +180,12 @@ class BookingService:
         return float(unit_price * payload.quantity)
 
     def _resolve_provider(self, booking_type: str, reference_id: int, requester_id: int) -> int:
+        listing = self._lock_listing(booking_type, reference_id)
+        if listing:
+            owner = self.db.get(User, listing.owner_id)
+            if not owner or not owner.is_active:
+                listing = None
         if booking_type == "machine":
-            listing = self.machine_repo.get_by_id(reference_id)
             if not listing:
                 raise HTTPException(404, "Machine listing not found")
             if listing.status == "Booked":
@@ -174,7 +194,6 @@ class BookingService:
                 raise HTTPException(400, "You cannot book your own listing")
             return listing.owner_id
 
-        listing = self.storage_repo.get_by_id(reference_id)
         if not listing:
             raise HTTPException(404, "Storage listing not found")
         if listing.availability_indicator == "Full":

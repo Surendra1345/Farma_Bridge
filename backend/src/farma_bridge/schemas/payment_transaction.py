@@ -4,8 +4,8 @@ from schemas.booking import to_naive_utc
 
 
 class PaymentTransactionCreate(BaseModel):
-    amount: float = Field(gt=0)
-    plan_type: str
+    amount: float = Field(gt=0, le=1_000_000_000, allow_inf_nan=False)
+    plan_type: str = Field(min_length=1, max_length=50)
     period_start: datetime
     period_end: datetime
     payment_gateway_ref: str | None = None

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from repositories.storage_listing_repo import StorageListingRepository
 from service.user_role_service import UserRoleService
 from service.upload import UploadService
+from model.booking import Booking
 from model.storage_listing import StorageListing
 from schemas.storage_listing import StorageListingCreate
 
@@ -100,6 +101,9 @@ class StorageListingService:
 
     def delete(self, listing_id: int, owner_id: int) -> None:
         listing = self._get_owned(listing_id, owner_id)
+        if self.repo.db.query(Booking).filter(Booking.booking_type == "storage", Booking.reference_id == listing_id,
+                                             Booking.status.in_(("Pending", "Confirmed"))).count():
+            raise HTTPException(400, "This listing has open bookings. Complete, decline or cancel them before deleting it")
         photo = listing.storage_photo
         self.repo.delete(listing)
         self.upload_service.delete(photo)

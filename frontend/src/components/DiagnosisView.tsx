@@ -2,21 +2,6 @@ import { AlertTriangle, MessageCircle } from "lucide-react";
 import type { CropDiagnosis, CropIssue } from "../types";
 
 export const LANG_LABEL: Record<string, string> = { English: "English", Telugu: "తెలుగు (Telugu)", Hindi: "हिन्दी (Hindi)" };
-const MAX_SIDE = 1600;
-
-/** Shrink a phone photo (often 4000+ px, 5-10 MB) before upload: faster on mobile data, same diagnosis quality. */
-export async function shrinkImage(file: File): Promise<File> {
-  try {
-    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", 0.85));
-    return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
-  } catch { return file; }
-}
-
 const HEALTH: Record<CropDiagnosis["overall_health"], { label: string; cls: string }> = {
   healthy: { label: "Looks healthy", cls: "bg-[#e3f0de] text-[#1d5a2b]" },
   minor_problem: { label: "Minor problem", cls: "bg-amber-100 text-amber-800" },

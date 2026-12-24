@@ -1,5 +1,7 @@
 # Farma Bridge
 
+[![CI](https://github.com/Surendra1345/Farma_Bridge/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Surendra1345/Farma_Bridge/actions/workflows/ci.yml)
+
 A local agriculture marketplace that connects farmers, buyers, machinery owners
 and storage providers. Anyone can browse; signing in (with an emailed one-time
 code) unlocks selling, buying and booking.
@@ -198,7 +200,8 @@ sign-in code appears in the backend terminal as
 | Task | Command |
 |---|---|
 | Add demo data | `cd backend && python3.11 scripts/seed_demo.py` (`--reset`, `--remove`, `--code <email>`) |
-| Run backend tests | `cd backend && PYTHONPATH=src/farma_bridge python3.11 -m unittest discover -s tests -v` (102 tests, see `backend/tests/`) |
+| Run backend tests | `cd backend && PYTHONPATH=src/farma_bridge python3.11 -m unittest discover -s tests -v` (112 tests, see `backend/tests/`) |
+| Race-condition tests (needs a throwaway PostgreSQL; tables are dropped) | `cd backend && TEST_POSTGRES_URL=postgresql+psycopg2://... PYTHONPATH=src/farma_bridge python3.11 -m unittest tests/postgres_concurrency.py` |
 | Type-check frontend | `cd frontend && npx tsc -b` |
 | Production build | `cd frontend && npm run build` |
 | New DB migration | `cd backend/src/farma_bridge && python3.11 -m alembic revision --autogenerate -m "message"` |
@@ -216,6 +219,17 @@ sign-in code appears in the backend terminal as
 | 401 on every request | Token missing or expired — sign in again. After changing `JWT_SECRET`, all old tokens stop working. |
 | "User does not have an active 'farmer' role" | The account lacks that role. The web app adds it automatically; via the API call `POST /users/me/roles`. |
 | Sign-in code never arrives | Check `OTP_EMAIL_ENABLED`; with SMTP on, `EMAIL_ADDRESS`/`EMAIL_PASSWORD` must be a valid (app) password. With it off, read the code from the API log. |
+
+## Reliability guarantees
+
+- Simultaneous requests can't double-book a machine or storage space, sell the same stock twice, create duplicate
+  orders or post duplicate reviews (rows are locked; covered by `tests/postgres_concurrency.py`).
+- Suspended or deleted sellers disappear from the marketplace and can't be ordered from or booked.
+- An order or booking with a recorded payment can't be cancelled until the record is undone.
+- Listings with open bookings can't be deleted. Email addresses are not case-sensitive.
+- Out-of-range, `NaN`/`Infinity` and NUL-character input is rejected with a 422, never a server error.
+- Photos are resized in the browser before upload; nginx sends a Content-Security-Policy and related security headers.
+- CI (`.github/workflows/ci.yml`) runs lint, tests, migrations, race tests, the frontend build and the Docker build.
 
 ## Security notes
 

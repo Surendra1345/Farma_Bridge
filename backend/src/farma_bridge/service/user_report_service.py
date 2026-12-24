@@ -33,6 +33,12 @@ class UserReportService:
         if not reported_user:
             raise HTTPException(404, "Reported user not found")
 
+        if self.db.query(UserReport).filter(
+            UserReport.reporter_id == reporter_id, UserReport.reported_user_id == payload.reported_user_id,
+            UserReport.status.in_(("Open", "Under Review")),
+        ).count():
+            raise HTTPException(400, "You already have an open report about this person. The admins will look at it")
+
         report = UserReport(
             reporter_id=reporter_id,
             reported_user_id=payload.reported_user_id,

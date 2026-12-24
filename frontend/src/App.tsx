@@ -33,6 +33,11 @@ export default function App() {
   const [overlay, setOverlay] = useState<Overlay>(null);
 
   const { user } = useAuth();
+  // The chat restarts when someone signs out or a different person signs in (their photos and results are private),
+  // but a guest who signs in mid-conversation keeps what they were saying.
+  const [chat, setChat] = useState({ owner: user?.id ?? null, key: 0 });
+  if ((user?.id ?? null) !== chat.owner) setChat({ owner: user?.id ?? null, key: chat.owner === null ? chat.key : chat.key + 1 });
+  const chatOwner = chat.key;
   // Keyed by user: after sign-in the lists are refetched so the owners' phone numbers (signed-in only) show up.
   const queries = {
     crops: useQuery({ queryKey: ["crops", user?.id ?? 0], queryFn: marketplaceApi.crops }),
@@ -110,7 +115,7 @@ export default function App() {
       {action?.type === "buy" && <BuySheet crop={action.crop} onClose={() => setAction(null)} onViewOrders={() => { setAction(null); openAccount("purchases"); }} />}
       {action?.type === "book" && <BookSheet target={action.target} onClose={() => setAction(null)} onViewOrders={() => { setAction(null); openAccount("purchases"); }} />}
       {action?.type === "post" && <PostSheet initial={action.kind} onClose={() => setAction(null)} />}
-      <ChatWidget onNeedSignIn={() => setOverlay("auth")} />
+      <ChatWidget key={chatOwner} onNeedSignIn={() => setOverlay("auth")} />
       {overlay === "menu" && <MenuSheet onClose={() => setOverlay(null)} onSection={changeSection} />}
     </div>
   );

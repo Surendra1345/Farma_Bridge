@@ -47,7 +47,7 @@ class UserCreate(BaseModel):
     @field_validator("email")
     @classmethod
     def _email(cls, v):
-        v = v.strip()
+        v = v.strip().lower()
         if not _EMAIL.match(v):
             raise ValueError("Enter a valid email address")
         return v

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from repositories.machine_listing_repo import MachineListingRepository
 from service.user_role_service import UserRoleService
 from service.upload import UploadService
+from model.booking import Booking
 from model.machine_listing import MachineListing
 from schemas.machine_listing import MachineListingCreate
 
@@ -102,6 +103,9 @@ class MachineListingService:
 
     def delete(self, listing_id: int, owner_id: int) -> None:
         listing = self._get_owned(listing_id, owner_id)
+        if self.repo.db.query(Booking).filter(Booking.booking_type == "machine", Booking.reference_id == listing_id,
+                                             Booking.status.in_(("Pending", "Confirmed"))).count():
+            raise HTTPException(400, "This listing has open bookings. Complete, decline or cancel them before deleting it")
         photo = listing.machine_photos
         self.repo.delete(listing)
         self.upload_service.delete(photo)

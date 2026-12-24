@@ -1,4 +1,5 @@
 from sqlalchemy.orm import Session
+from model.user import User
 from model.machine_listing import MachineListing
 
 
@@ -14,7 +15,7 @@ class MachineListingRepository:
         limit: int = 100,
         offset: int = 0,
     ) -> list[MachineListing]:
-        q = self.db.query(MachineListing)
+        q = self.db.query(MachineListing).join(User, User.id == MachineListing.owner_id).filter(User.is_active.is_(True))
         if machine_type:
             q = q.filter(MachineListing.machine_type == machine_type)
         if status:
@@ -25,6 +26,10 @@ class MachineListingRepository:
 
     def get_by_id(self, listing_id: int) -> MachineListing | None:
         return self.db.query(MachineListing).filter(MachineListing.listing_id == listing_id).first()
+
+    def get_by_id_for_update(self, listing_id: int) -> MachineListing | None:
+        """Lock the row until commit, so two requests can't both pass the same availability check."""
+        return self.db.query(MachineListing).filter(MachineListing.listing_id == listing_id).populate_existing().with_for_update().first()
 
     def create(self, listing: MachineListing) -> MachineListing:
         self.db.add(listing)

@@ -79,10 +79,10 @@ class ReviewService:
         if payload.context_type not in ("order", "booking") or payload.context_id is None:
             raise HTTPException(400, "Reviews must reference a completed order or booking (context_type 'order'/'booking' and context_id)")
         if payload.context_type == "order":
-            ctx = self.db.get(Order, payload.context_id)
+            ctx = self.db.get(Order, payload.context_id, with_for_update=True)
             parties = {ctx.buyer_id, ctx.farmer_id} if ctx else set()
         else:
-            ctx = self.db.get(Booking, payload.context_id)
+            ctx = self.db.get(Booking, payload.context_id, with_for_update=True)
             parties = {ctx.requester_id, ctx.provider_id} if ctx else set()
         if not ctx:
             raise HTTPException(404, f"{payload.context_type.capitalize()} not found")

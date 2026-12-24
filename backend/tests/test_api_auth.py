@@ -31,6 +31,12 @@ async def fake_send(to_email, otp, user_name="User"):
     return True
 
 
+def soon(day: int, hour: int) -> str:
+    """A booking time a month from now: hard-coded dates eventually fall into the past and break the suite."""
+    base = (datetime.utcnow() + timedelta(days=30)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return (base + timedelta(days=day, hours=hour)).isoformat()
+
+
 def png() -> bytes:
     def chunk(t, d):
         return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
@@ -181,7 +187,7 @@ class ApiTests(unittest.TestCase):
         owner_h, _, _ = self.user(["machine_owner"]); req_h, _, _ = self.user(["buyer"])
         m = self.c.post("/machine-listings", headers=owner_h, data=dict(machine_type="Tractor", pricing_unit="Per Hour", price_per_unit=500, location="Guntur"),
                         files={"machine_photo": ("a.png", png(), "image/png")}).json()
-        r = self.c.post("/bookings", headers=req_h, json=dict(booking_type="machine", reference_id=m["listing_id"], start_date="2026-12-01T09:00:00", end_date="2026-12-01T13:00:00", total_price=1))
+        r = self.c.post("/bookings", headers=req_h, json=dict(booking_type="machine", reference_id=m["listing_id"], start_date=soon(0, 9), end_date=soon(0, 13), total_price=1))
         self.assertEqual(r.status_code, 201, r.text)
         self.assertEqual(r.json()["total_price"], 2000)  # 4h x 500, not the client's "1"
 
@@ -230,7 +236,7 @@ class ApiTests(unittest.TestCase):
         h, _, _ = self.user(["machine_owner", "buyer"])
         m = self.c.post("/machine-listings", headers=h, data=dict(machine_type="Own", pricing_unit="Per Hour", price_per_unit=5, location="Guntur"),
                         files={"machine_photo": ("a.png", png(), "image/png")}).json()
-        r = self.c.post("/bookings", headers=h, json=dict(booking_type="machine", reference_id=m["listing_id"], start_date="2026-12-01T09:00:00", end_date="2026-12-01T11:00:00"))
+        r = self.c.post("/bookings", headers=h, json=dict(booking_type="machine", reference_id=m["listing_id"], start_date=soon(0, 9), end_date=soon(0, 11)))
         self.assertEqual(r.status_code, 400)
 
     # -- my orders / incoming requests
@@ -254,7 +260,7 @@ class ApiTests(unittest.TestCase):
         owner_h, owner, _ = self.user(["storage_owner"], "Owner Omkar"); req_h, req, _ = self.user(["buyer"], "Renter Rani")
         st = self.c.post("/storage-listings", headers=owner_h, data=dict(storage_type="Cold Room", total_capacity=10, pricing_unit="Per Day", price=100, location="Guntur"),
                          files={"storage_photo": ("a.png", png(), "image/png")}).json()
-        b = self.c.post("/bookings", headers=req_h, json=dict(booking_type="storage", reference_id=st["listing_id"], start_date="2026-12-01T00:00:00", end_date="2026-12-03T00:00:00")).json()
+        b = self.c.post("/bookings", headers=req_h, json=dict(booking_type="storage", reference_id=st["listing_id"], start_date=soon(0, 0), end_date=soon(2, 0))).json()
         self.assertEqual((b["listing_title"], b["provider"]["name"], b["requester"]["name"], b["total_price"]), ("Cold Room", "Owner Omkar", "Renter Rani", 200))
         incoming = self.c.get("/bookings", headers=owner_h).json()
         self.assertEqual([x["booking_id"] for x in incoming], [b["booking_id"]])

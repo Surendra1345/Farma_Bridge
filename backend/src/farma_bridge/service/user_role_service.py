@@ -35,7 +35,6 @@ class UserRoleService:
 
     def _blockers(self, user_id: int, role_type: str) -> list[str]:
         """Reasons this role can't be switched off yet (open deals or listings still live)."""
-        from sqlalchemy import or_
         from model.booking import Booking
         from model.farmer import Farmer
         from model.machine_listing import MachineListing

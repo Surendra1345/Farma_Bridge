@@ -9,7 +9,7 @@ class UserReportCreate(BaseModel):
 
 
 class UserReportResolve(BaseModel):
-    action_taken: str
+    action_taken: str = Field(max_length=255)
     status: str = "Resolved"
 
 

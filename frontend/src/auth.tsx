@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { authApi, configureApi } from "./api";
 import type { Role, User } from "./types";
@@ -30,7 +31,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     setSession(next);
   }, []);
-  const signOut = useCallback(() => { localStorage.removeItem(STORAGE_KEY); setSession(null); }, []);
+  const queryClient = useQueryClient();
+  const signOut = useCallback(() => {
+    localStorage.removeItem(STORAGE_KEY);
+    setSession(null);
+    // Drop cached orders, admin lists, phone numbers... so the next person on this device can't see them.
+    queryClient.removeQueries();
+  }, [queryClient]);
 
   // Wire the API client to this session (synchronously, so the first requests carry the token).
   configureApi({ getToken: () => session?.token ?? null, onUnauthorized: signOut });

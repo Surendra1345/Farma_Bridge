@@ -4,7 +4,8 @@ import { ImagePlus, Loader2, MessageCircle, Send, Sprout, X } from "lucide-react
 import { assistantApi, doctorApi } from "../api";
 import { useAuth } from "../auth";
 import type { CropDiagnosis } from "../types";
-import { DiagnosisView, LANG_LABEL, diagnosisText, shrinkImage } from "./DiagnosisView";
+import { shrinkImage } from "../image";
+import { DiagnosisView, LANG_LABEL, diagnosisText } from "./DiagnosisView";
 
 /** One chat bubble. `local` bubbles are written by the app itself (welcome, sign-in prompt) and are not sent to the AI. */
 type Msg = {
