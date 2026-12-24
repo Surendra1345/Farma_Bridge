@@ -30,7 +30,7 @@ The app is a meeting place and record-keeper. It does not deliver goods and it d
 1. Sign in, then tap "Start selling" on the home page (or Post on phones).
 2. Choose Crop. Fill in crop name, category, optional grade, total quantity (kg), price per kg, location, and add a photo (photo is required).
 3. Tap Publish listing. The Farmer role is added automatically if you do not have it.
-- Crop listings expire after 5 days for perishable crops and 30 days for others. Editing an expired listing renews it. Expired listings disappear from the marketplace and cannot be ordered.
+- Crop listings expire after 30 days. Editing an expired listing renews it. Expired listings disappear from the marketplace and cannot be ordered.
 - Manage your listings in Account > My listings: edit, change status (Available, Partially Sold, Sold) or delete. A listing that already has orders cannot be deleted; mark it Sold to hide it.
 - Photos must be JPEG, PNG or WEBP, up to 5 MB.
 
@@ -43,6 +43,7 @@ The app is a meeting place and record-keeper. It does not deliver goods and it d
 1. Tap "Buy / contact grower" on a crop card, enter the quantity, and tap Confirm order. The total is calculated for you.
 2. The farmer sees your order under Account > Requests and can Accept or Decline. Stock is reduced when the farmer accepts.
 3. You can cancel a Pending order. After acceptance, either side can mark it Completed when done.
+- If a payment has been recorded on an order or booking, undo the payment record before cancelling.
 - You can have only one Pending order per listing at a time. You cannot order your own listing, or more than the available stock.
 
 ## Booking machinery or storage

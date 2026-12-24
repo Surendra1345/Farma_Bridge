@@ -27,6 +27,10 @@ class BookingRepository:
     def get_by_id(self, booking_id: int) -> Booking | None:
         return self.db.query(Booking).filter(Booking.booking_id == booking_id).first()
 
+    def get_by_id_for_update(self, booking_id: int) -> Booking | None:
+        """Lock the row until commit, so two requests can't both pass the same availability check."""
+        return self.db.query(Booking).filter(Booking.booking_id == booking_id).populate_existing().with_for_update().first()
+
     def create(self, booking: Booking) -> Booking:
         self.db.add(booking)
         self.db.commit()

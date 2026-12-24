@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: farma_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen --python 3.11
+      - run: uvx ruff@0.14.0 check src tests scripts
+      - name: Unit and API tests
+        run: PYTHONPATH=src/farma_bridge uv run python -m unittest discover -s tests
+      - name: Migrations apply to a fresh PostgreSQL
+        working-directory: backend/src/farma_bridge
+        env:
+          DATABASE_URL: postgresql+psycopg2://postgres:ci-only-password@127.0.0.1:5432/farma_test
+        run: uv run alembic upgrade head
+      - name: Race-condition tests on PostgreSQL
+        env:
+          TEST_POSTGRES_URL: postgresql+psycopg2://postgres:ci-only-password@127.0.0.1:5432/farma_test
+          PYTHONPATH: src/farma_bridge
+        run: uv run python -m unittest tests/postgres_concurrency.py
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build     # includes the type check
+      - run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the images
+        env:
+          JWT_SECRET: ci-only-secret
+          POSTGRES_PASSWORD: ci-only-password
+        run: docker compose build

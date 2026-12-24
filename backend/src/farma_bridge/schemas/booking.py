@@ -13,7 +13,7 @@ class BookingCreate(BaseModel):
     start_date: datetime
     end_date: datetime
     # Needed for non-time units such as "Per Acre" (how many acres). Ignored for hour/day/week/month.
-    quantity: float | None = Field(default=None, gt=0)
+    quantity: float | None = Field(default=None, gt=0, le=100_000, allow_inf_nan=False)
     total_price: float | None = None  # ignored: the server always computes the price
 
     @field_validator("start_date", "end_date")

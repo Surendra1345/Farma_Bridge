@@ -91,6 +91,13 @@ class FarmerService:
         changes = payload.copy()
         if "status" in changes and changes["status"] not in VALID_STATUSES:
             raise HTTPException(400, f"status must be one of {sorted(VALID_STATUSES)}")
+        if changes.get("quantity") is not None:          # validate before writing any new photo to disk
+            sold = round(listing.quantity - listing.quantity_remaining, 3)
+            if changes["quantity"] < sold:
+                raise HTTPException(400, f"Quantity can't be below the {sold:g} {listing.unit} already ordered")
+            changes["quantity_remaining"] = round(changes["quantity"] - sold, 3)
+            if changes["quantity_remaining"] <= 0:
+                changes["status"] = "Sold"
         old_photos = []
         if post_cultivation_photo:
             old_photos.append(listing.post_cultivation_photo)
@@ -98,11 +105,6 @@ class FarmerService:
         if pre_cultivation_photo:
             old_photos.append(listing.pre_cultivation_photo)
             changes["pre_cultivation_photo"] = await self.upload_service.save_image(pre_cultivation_photo)
-        if "quantity" in changes and changes["quantity"] is not None:
-            sold = listing.quantity - listing.quantity_remaining
-            if changes["quantity"] < sold:
-                raise HTTPException(400, f"Quantity can't be below the {sold:g} {listing.unit} already ordered")
-            listing.quantity_remaining = changes["quantity"] - sold
         if changes.get("expires_at") is None:  # editing a listing renews it (the form doesn't send a date)
             changes.pop("expires_at", None)
             days = 5 if (changes.get("category") or listing.category or "").lower() == "perishable" else 30
@@ -118,6 +120,8 @@ class FarmerService:
         if status not in VALID_STATUSES:
             raise HTTPException(400, f"status must be one of {sorted(VALID_STATUSES)}")
         listing = self._get_owned(listing_id, user_id)
+        if status != "Sold" and listing.quantity_remaining <= 0:
+            raise HTTPException(400, "No stock is left. Edit the listing and raise the quantity first")
         listing.status = status
         return self.repo.save(listing)
 

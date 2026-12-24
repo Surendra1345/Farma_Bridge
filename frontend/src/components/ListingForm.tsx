@@ -2,6 +2,7 @@ import { type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { tradeApi } from "../api";
 import { useAuth } from "../auth";
+import { shrinkImage } from "../image";
 import { CROP_CATEGORIES } from "../sections";
 import type { CropListing, MachineListing, Role, StorageListing } from "../types";
 import { FormError } from "./AuthSheet";
@@ -30,7 +31,7 @@ export function ListingForm({ kind, existing, onSaved }: { kind: ListingKind; ex
     const hasPhoto = !!photo && photo.size > 0;
     if (!editing && !hasPhoto) throw new Error("Please add a photo.");
     const g = (k: string) => String(f.get(k) ?? "").trim();
-    const photoField = hasPhoto ? photo : undefined;
+    const photoField = hasPhoto ? await shrinkImage(photo) : undefined;
 
     if (kind === "crop") {
       const base = { crop_name: g("name"), category: g("category"), quantity: g("quantity"), unit: "kg", price_per_kg: g("price"), quality_grade: g("grade"), location: g("location") };

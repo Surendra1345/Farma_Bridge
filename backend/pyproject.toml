@@ -23,3 +23,12 @@ dependencies = [
 
 [dependency-groups]
 dev = ["httpx>=0.27"]
+
+# CI lint: real errors only (syntax errors, undefined names, unused imports).
+[tool.ruff.lint]
+select = ["E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/farma_bridge/model/*" = ["F821", "F401"]   # SQLAlchemy relationship forward references
+"**/__init__.py" = ["F401"]
+"src/farma_bridge/alembic/*" = ["F401"]

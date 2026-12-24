@@ -59,7 +59,7 @@ The Farma Bridge Team
         msg.attach(MIMEText(body, 'plain'))
 
         if send_via_smtp and email_address and email_password:
-            with smtplib.SMTP('smtp.gmail.com', 587) as server:
+            with smtplib.SMTP('smtp.gmail.com', 587, timeout=15) as server:
                 server.starttls()
                 server.login(email_address, email_password)
                 server.sendmail(email_address, to_email, msg.as_string())

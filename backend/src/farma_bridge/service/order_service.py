@@ -40,8 +40,9 @@ class OrderService:
     def create(self, buyer_id: int, payload: OrderCreate) -> Order:
         self.role_service.require_active(buyer_id, "buyer")
 
-        listing = self.farmer_repo.get_by_id(payload.listing_id)
-        if not listing:
+        # Locked: a double tap (or two devices) can't both pass the duplicate-order check below.
+        listing = self.farmer_repo.get_by_id_for_update(payload.listing_id)
+        if not listing or not self._is_active(listing.user_id):
             raise HTTPException(404, "Crop listing not found")
         if listing.status == "Sold":
             raise HTTPException(400, "This listing is already sold out")
@@ -54,12 +55,13 @@ class OrderService:
         if self.repo.browse(buyer_id=buyer_id, listing_id=payload.listing_id, status="Pending"):
             raise HTTPException(400, "You already have a pending order for this listing. Cancel it first or wait for the farmer's reply")
 
-        total_price = payload.quantity_ordered * listing.price_per_kg
+        quantity = round(payload.quantity_ordered, 3)
+        total_price = round(quantity * listing.price_per_kg, 2)
         order = Order(
             listing_id=payload.listing_id,
             buyer_id=buyer_id,
             farmer_id=listing.user_id,
-            quantity_ordered=payload.quantity_ordered,
+            quantity_ordered=quantity,
             total_price=total_price,
             status="Pending",
             ordered_at=datetime.utcnow(),
@@ -68,6 +70,10 @@ class OrderService:
         order = self.repo.create(order)
         notify_user(self.db, listing.user_id, "New order", f"You have a new order for {payload.quantity_ordered:g} {listing.unit} of {listing.crop_name} (Rs {total_price:g}).")
         return order
+
+    def _is_active(self, user_id: int) -> bool:
+        user = self.user_repo.get_by_id(user_id)
+        return bool(user and user.is_active)
 
     def set_payment(self, order_id: int, user_id: int, payload: PaymentAction) -> Order:
         order = self.repo.get_by_id_for_update(order_id)
@@ -97,6 +103,11 @@ class OrderService:
                 f"Cannot change an order from '{order.status}' to '{status}'",
             )
 
+        if status == "Cancelled" and order.payment_status != "Unpaid":
+            # Cancelling hides phone numbers: never strand someone whose money has (supposedly) moved.
+            raise HTTPException(400, "A payment is recorded on this order. Undo the payment record first, then cancel")
+
+        # Stock and order status are committed together by the single save at the end.
         if status == "Confirmed":
             listing = self.farmer_repo.get_by_id_for_update(order.listing_id)
             if not listing:
@@ -104,27 +115,25 @@ class OrderService:
             if order.quantity_ordered > listing.quantity_remaining:
                 raise HTTPException(400, "Insufficient stock to confirm this order")
 
-            listing.quantity_remaining -= order.quantity_ordered
+            listing.quantity_remaining = round(listing.quantity_remaining - order.quantity_ordered, 3)
             if listing.quantity_remaining <= 0:
                 listing.status = "Sold"
                 listing.quantity_remaining = 0
             elif listing.quantity_remaining < listing.quantity:
                 listing.status = "Partially Sold"
-            self.farmer_repo.save(listing)
 
         if status == "Cancelled" and order.status == "Confirmed":
             listing = self.farmer_repo.get_by_id_for_update(order.listing_id)
             if not listing:
                 raise HTTPException(404, "Crop listing not found")
             listing.quantity_remaining = min(
-                listing.quantity, listing.quantity_remaining + order.quantity_ordered
+                listing.quantity, round(listing.quantity_remaining + order.quantity_ordered, 3)
             )
             listing.status = (
                 "Available"
                 if listing.quantity_remaining == listing.quantity
                 else "Partially Sold"
             )
-            self.farmer_repo.save(listing)
 
         if status == "Completed":
             order.completed_at = datetime.utcnow()

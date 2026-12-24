@@ -29,11 +29,16 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const token = getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  const response = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  const response = await fetch(`${API_BASE}${path}`, { ...init, headers }).catch(() => {
+    throw new ApiError("Can't reach Farma Bridge. Check your internet connection and try again.", 0);
+  });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     if (response.status === 401 && token) onUnauthorized();   // expired or invalid session
-    throw new ApiError(messageFrom(body), response.status);
+    const message = response.status === 413 ? "That photo is too large. Please choose a smaller one."
+      : body === null && response.status >= 500 ? "The server is not responding. Please try again in a moment."
+      : messageFrom(body);
+    throw new ApiError(message, response.status);
   }
   return response.status === 204 ? (undefined as T) : (response.json() as Promise<T>);
 }

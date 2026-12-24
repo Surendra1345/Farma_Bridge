@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 
 class OrderCreate(BaseModel):
     listing_id: int
-    quantity_ordered: float = Field(gt=0)
+    quantity_ordered: float = Field(ge=0.01, le=10_000_000, allow_inf_nan=False)
 
 
 class OrderStatusUpdate(BaseModel):

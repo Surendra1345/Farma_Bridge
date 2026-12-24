@@ -4,7 +4,10 @@ import os
 # Add src/farma_bridge directory to sys.path so modules like 'api' can be resolved regardless of working directory
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from api import user, user_role, farmer, storage_listing, machine_listing, buyer
@@ -28,6 +31,28 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.exception_handler(RequestValidationError)
+def _invalid_request(request: Request, exc: RequestValidationError):
+    """Same shape as FastAPI's default, minus the echoed input: echoing Infinity crashed the response,
+    and echoing whole uploads or passwords back is never useful."""
+    return JSONResponse({"detail": [{"type": e["type"], "loc": list(e["loc"]), "msg": e["msg"]} for e in exc.errors()]}, status_code=422)
+
+
+@app.exception_handler(OverflowError)
+@app.exception_handler(DataError)
+def _unstorable_value(request: Request, exc: Exception):
+    """Absurd ids/numbers that don't fit a database column are a client mistake, not a server crash."""
+    return JSONResponse({"detail": "A value in the request is out of range"}, status_code=422)
+
+
+@app.exception_handler(ValueError)
+def _nul_byte(request: Request, exc: ValueError):
+    """PostgreSQL cannot store NUL characters; the driver raises ValueError."""
+    if "NUL" in str(exc):
+        return JSONResponse({"detail": "Text contains characters that are not allowed"}, status_code=422)
+    raise exc
+
 
 @app.get("/health", tags=["health"])
 def health():

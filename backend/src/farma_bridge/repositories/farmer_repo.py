@@ -2,6 +2,7 @@ from datetime import datetime
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
+from model.user import User
 from model.farmer import Farmer
 
 
@@ -10,7 +11,7 @@ class FarmerRepository:
         self.db = db
 
     def browse(self,crop_name: str | None = None,category: str | None = None,min_price: int | None = None,max_price: int | None = None,status: str | None = None, include_expired: bool = False, limit: int = 100, offset: int = 0) -> list[Farmer]:
-        q = self.db.query(Farmer)
+        q = self.db.query(Farmer).join(User, User.id == Farmer.user_id).filter(User.is_active.is_(True))
         if crop_name:
             q = q.filter(Farmer.crop_name.ilike(f"%{crop_name}%"))
         if category:
@@ -29,7 +30,7 @@ class FarmerRepository:
 
     def get_by_id_for_update(self, listing_id: int) -> Farmer | None:
         """Lock the row until commit so concurrent order confirmations can't oversell stock."""
-        return self.db.query(Farmer).filter(Farmer.id == listing_id).with_for_update().first()
+        return self.db.query(Farmer).filter(Farmer.id == listing_id).populate_existing().with_for_update().first()
 
     def create(self, listing: Farmer) -> Farmer:
         self.db.add(listing)
